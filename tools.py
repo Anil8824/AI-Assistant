@@ -9,7 +9,9 @@ def get_city_weather(city):
     response = requests.get(url,timeout=10)
     return response.text
     
-    
+def get_user_city():
+    return "Banglore"   
+
 
 #TOOLS = [{}, {}, {}]    --> multiple tools ka aaray aise define krte h
 TOOLS = [
@@ -36,6 +38,15 @@ TOOLS = [
                 }
             }
         }   
+    },
+    
+    {
+        "type": "function",
+        "function": {
+            "name": "get_user_city",
+            "description": "Return the city where the user lives , use this when user says \"where i live\" or \"what is my city\" of the user",
+            "parameters": {"type": "object", "properties": {}}
+        }
     }
 ]
 
@@ -43,4 +54,5 @@ TOOLS = [
 FUNCTION_NAMES_TO_FUNCTION_MAP = {
     "get_current_time": get_current_time,
     "get_city_weather": get_city_weather,
+    "get_user_city": get_user_city,
 }

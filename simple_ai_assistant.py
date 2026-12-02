@@ -12,6 +12,10 @@ client = OpenAI(
 )
 
 message = []
+
+#safety limit: the max number of model rounds for one use question
+MAX_STEPS = 5
+
 message.append(
     {
         "role": "system", 
@@ -27,22 +31,32 @@ while True:
     
     message.append({"role": "user", "content": user_input})    
     
-    response = client.chat.completions.create(
-        model=os.getenv("MODEL"),
-        messages=message,
-        tools=TOOLS
-    )
-    
-    msg = response.choices[0].message
-    if msg.tool_calls:
-        message.append(msg)   # message ka history maintan krke rakhna h  
+    #chained tool calling
+    for step in range(MAX_STEPS):
+        response = client.chat.completions.create(
+                model=os.getenv("MODEL"),
+                messages=message,
+                tools=TOOLS
+            )
+            
+        msg = response.choices[0].message
+        
+        if not msg.tool_calls:
+            break
+        
+        message.append(msg)
         
         for tool_call in msg.tool_calls:
             func_name = tool_call.function.name
-            func_args = json.loads(tool_call.function.arguments or "{}")
+            func_args = {}
             
-            fn = FUNCTION_NAMES_TO_FUNCTION_MAP[func_name]
-            result = fn(**func_args)
+            try:
+                func_args = json.loads(tool_call.function.arguments or "{}")
+                fn = FUNCTION_NAMES_TO_FUNCTION_MAP[func_name]
+                result = fn(**func_args)
+                
+            except Exception as e:
+                result = f"Error while running {func_name}: {str(e)}"    
             
             message.append(
                 {
@@ -52,14 +66,19 @@ while True:
                 }
             )
          
-        #2nd call to the LLM api after tool execution
-        response = client.chat.completions.create(
-            model=os.getenv("MODEL"),
-            messages=message
+    else:         # in python, else after for loop executes if the loop is not broken by break statement
+        #Ran out of steps: the model never gave the final answer 
+        fallback = "Sorry, I could not finish this within the step limit."
+        message.append(
+            {
+                "role": "assistant",
+                "content": fallback
+            }
         )
+        print("\nAssistant:" + fallback)
+        continue
         
-        msg = response.choices[0].message
-     
+        
     message.append(
         {
             "role": "assistant", 
