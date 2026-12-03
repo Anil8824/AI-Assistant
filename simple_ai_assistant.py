@@ -41,33 +41,39 @@ def stream_chat(history):
     calls = {}
     label_printed = False  # Flag to track if the label has been printed
     
-    for chunk in stream:
-        if not chunk.choices:
-            continue
-        
-        delta = chunk.choices[0].delta
-        
-        # 1. Content streaming: do we have message ( content ) from the LLM ?
-        if delta.content:
-            if not label_printed:
-                print("\n🤖 Assistant: ", end="", flush=True)
-                label_printed = True  # Set the flag to True after printing the label
-            print(delta.content, end="", flush=True)
-            full_response += delta.content
-        
-        #2. tool calls
-        for tc in (delta.tool_calls or []):
-            obj = calls.setdefault(
-                tc.index,
-                SimpleNamespace(id=None, function=SimpleNamespace(name="", arguments="")),
-            )
-            if tc.id:
-                obj.id = tc.id
-            if tc.function and tc.function.name:
-                obj.function.name += tc.function.name
-            if tc.function and tc.function.arguments:
-                obj.function.arguments += tc.function.arguments   
+    # streaming started
+    try:
+        for chunk in stream:
+            if not chunk.choices:
+                continue
             
+            delta = chunk.choices[0].delta
+            
+            # 1. Content streaming: do we have message ( content ) from the LLM ?
+            if delta.content:
+                if not label_printed:
+                    print("\n🤖 Assistant: ", end="", flush=True)
+                    label_printed = True  # Set the flag to True after printing the label
+                print(delta.content, end="", flush=True)
+                full_response += delta.content
+            
+            #2. tool calls
+            for tc in (delta.tool_calls or []):
+                obj = calls.setdefault(
+                    tc.index,
+                    SimpleNamespace(id=None, function=SimpleNamespace(name="", arguments="")),
+                )
+                if tc.id:
+                    obj.id = tc.id
+                if tc.function and tc.function.name:
+                    obj.function.name += tc.function.name
+                if tc.function and tc.function.arguments:
+                    obj.function.arguments += tc.function.arguments   
+            
+    except KeyboardInterrupt:
+        print(f"\n stopped by you ")
+        calls = {}  # Clear the calls dictionary if interrupted
+
     if label_printed:
         print()  # Print a newline after the content streaming is done 
     
