@@ -1,8 +1,13 @@
+# standard library imports
+import os
+
+# third-party imports
 from openai import OpenAI
 from dotenv import load_dotenv
-from tools import TOOLS, FUNCTION_NAMES_TO_FUNCTION_MAP
-import os
-import json
+
+# local imports
+from tools import TOOLS, run_tool
+from Utilities.utilities import log 
 
 load_dotenv()  #by default looks for .env file 
 
@@ -25,7 +30,7 @@ message.append(
 
 
 while True:
-    user_input = input("\nAnil: ")
+    user_input = input("\n👤 Anil: ")
     if user_input.lower() in ["exit", "quit", "bye", "goodbye", "stop"]:
         break
     
@@ -44,19 +49,12 @@ while True:
         if not msg.tool_calls:
             break
         
+        log(f"Step {step + 1}: Model requested {len(msg.tool_calls)} tool calls.")
+        
         message.append(msg)
         
         for tool_call in msg.tool_calls:
-            func_name = tool_call.function.name
-            func_args = {}
-            
-            try:
-                func_args = json.loads(tool_call.function.arguments or "{}")
-                fn = FUNCTION_NAMES_TO_FUNCTION_MAP[func_name]
-                result = fn(**func_args)
-                
-            except Exception as e:
-                result = f"Error while running {func_name}: {str(e)}"    
+            result = run_tool(tool_call)
             
             message.append(
                 {
@@ -75,7 +73,7 @@ while True:
                 "content": fallback
             }
         )
-        print("\nAssistant:" + fallback)
+        print("\n🤖 Assistant:" + fallback)
         continue
         
         
@@ -86,4 +84,4 @@ while True:
         }
     )  
     
-    print("\nAssistant:" + msg.content)      
+    print("\n🤖 Assistant:" + (msg.content or ""))      
